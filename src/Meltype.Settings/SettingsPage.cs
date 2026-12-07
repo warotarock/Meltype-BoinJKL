@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Automation;
 using Avalonia.Media;
 using Meltype.Config;
+using Meltype.Input;
 
 namespace Meltype.SettingsApp;
 
@@ -38,7 +39,18 @@ internal static class SettingsPage
         // 値はトレイで選んだプロファイルにも入るので、プロファイルを使い分けている人には、どれを変えているかを出す
         if (profileNote && store.Current.Profiles.Count > 1)
             cards.Children.Add(new TextBlock { Text = $"プロファイル「{store.Current.ActiveProfile}」の値を変えています。", Opacity = 0.7, Margin = new Thickness(0, 0, 0, 8) });
-        foreach (var item in items) cards.Children.Add(Card(item, SettingEditors.Create(new EditorContext(item, store, owner))));
+        foreach (var item in items)
+        {
+            var card = Card(item, SettingEditors.Create(new EditorContext(item, store, owner)));
+            if (item.Property.Name == nameof(Settings.BoinJklFunctionKeyRemap))
+            {
+                void UpdateVisibility() => card.IsVisible = store.Current.RomajiLayout == RomajiLayout.BoinJkl;
+                UpdateVisibility();
+                store.Updated += UpdateVisibility;
+                card.DetachedFromVisualTree += (_, _) => store.Updated -= UpdateVisibility;
+            }
+            cards.Children.Add(card);
+        }
         return cards;
     }
 

@@ -28,6 +28,36 @@ public enum RomajiLayout
     [System.ComponentModel.Description("QWERTY")] Qwerty,
     /// <summary>SKY 配列 (白鳥・小橋 1987 の基本配列。左手が子音、右手が母音・二重母音・撥音)。</summary>
     [System.ComponentModel.Description("SKY 配列")] Sky,
+    /// <summary>母音JKL 配列 (J=a / K=ん / L=e を中心としたローマ字配列)。</summary>
+    [System.ComponentModel.Description("母音JKL")] BoinJkl,
+}
+
+/// <summary>母音JKL 配列: 一部のキーを別のローマ字または直接の読み (ん・…・―) に置き換える。</summary>
+internal static class BoinJklLayout
+{
+    private static readonly Dictionary<int, string> RomajiKeys = new()
+    {
+        ['J'] = "a",
+        ['L'] = "e",
+        ['E'] = "k",
+        ['Q'] = "l",
+        ['X'] = "j",
+        ['C'] = "v",
+        ['V'] = "p",
+    };
+
+    private static readonly Dictionary<int, string> ReadingKeys = new()
+    {
+        ['K'] = "ん",
+        [VirtualKeys.Oem5] = "…",
+        [VirtualKeys.Oem7] = "―",
+    };
+
+    /// <summary>そのキーの置き換え先のローマ字。置き換えないキーなら null。</summary>
+    public static string? Romaji(int position) => RomajiKeys.GetValueOrDefault(position);
+
+    /// <summary>そのキーで直接入れる読み (ん・…・―)。該当しなければ null。</summary>
+    public static string? DirectReading(int position) => ReadingKeys.GetValueOrDefault(position);
 }
 
 /// <summary>SKY 配列: QWERTY の位置のキーを、ローマ字の綴りにする (issue #1415)。</summary>

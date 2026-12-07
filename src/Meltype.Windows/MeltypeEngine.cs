@@ -57,7 +57,7 @@ internal sealed class MeltypeEngine : IDisposable
             if (choseTsf && _running.Mode != InputMode.Tsf) TsfUnavailable?.Invoke();
         };
         Load(runtime.Settings.Current);
-        _monitor = new KeyboardMonitor(OnKey, OnMouseButton, OnForegroundChanged, OnFocusChanged);
+        _monitor = new KeyboardMonitor(OnKey, OnMouseButton, OnForegroundChanged, OnFocusChanged, () => _settings.HorizontalWheelPageScroll);
         KeyCounter = runtime.StartKeyCount();
     }
 

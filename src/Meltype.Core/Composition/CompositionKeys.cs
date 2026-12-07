@@ -17,10 +17,54 @@ internal static class CompositionKeys
     internal static bool Handle(CompositionState state, CompositionEnv env, KeyPress key)
     {
         (state.Shift, state.Control, state.Modifier) = (key.Shift, key.Control, key.Modifier);
+        if (UsesBoinJkl(state, env) && env.Settings.BoinJklFunctionKeyRemap && !key.Shift && !key.Control && !key.Modifier)
+        {
+            if (key.Vk == 'P' && !IsBoinJklSuspended(state))
+            {
+                if (!CompositionLifecycle.IsComposing(state))
+                {
+                    state.Correctable.Clear();
+                    CompositionOutput.DeleteBackward(state.Out);
+                    return true;
+                }
+                key = key with { Vk = VirtualKeys.Back, Ch = null, PassedChar = null };
+            }
+            else if (key.Vk == VirtualKeys.OemPlus)
+            {
+                if (!CompositionLifecycle.IsComposing(state))
+                {
+                    state.Correctable.Clear();
+                    CompositionOutput.CommitRaw(state.Out, "\n");
+                    return true;
+                }
+                key = key with { Vk = VirtualKeys.Return, Ch = null, PassedChar = null };
+            }
+            else if (key.Vk == VirtualKeys.Oem102)
+            {
+                // 未入力かつ選択文字列なしのときは元の \ をアプリに通さず消費する
+                if (!CompositionLifecycle.IsComposing(state) && env.Selection is not { Length: > 0 }) return true;
+                key = key with { Vk = VirtualKeys.Convert, Ch = null, PassedChar = null };
+            }
+        }
         if (!CompositionLifecycle.IsComposing(state) && !state.KanaLayout.ThumbHeld && (key.Modifier || !StartsComposition(state, env, key))) return false;
         state.Pressed.Add(key.Vk);
         HandleKey(state, env, new KeyEvent(key.Vk, key.Ch ?? 0, false, false, false, key.TimeMs), key.Position, key.PassedChar ?? key.Ch);
         return true;
+    }
+
+    private static bool UsesBoinJkl(CompositionState state, CompositionEnv env) =>
+        !CompositionLifecycle.KanaInput(env) && !CompositionLifecycle.IsDirect(state) && env.Settings.RomajiLayout == RomajiLayout.BoinJkl;
+
+    /// <summary>大文字で始まる英単語や英数表示の入力中なら、母音JKLの置換 (および P→BackSpace) を止める。</summary>
+    private static bool IsBoinJklSuspended(CompositionState state)
+    {
+        if (state.Scene is not CompositionScene.Typing scene) return false;
+        var text = scene.Input.Text;
+        if (text.Mode is DisplayMode.HalfWidthAlphanumeric or DisplayMode.FullWidthAlphanumeric) return true;
+        var keys = text.Keys;
+        var i = keys.Count - 1;
+        while (i >= 0 && keys[i] is TypedKey.Letter { Char: var c } && char.IsAsciiLetter(c)) i--;
+        return i + 1 < keys.Count && keys[i + 1] is TypedKey.Letter { Char: var first } && char.IsAsciiLetterUpper(first);
     }
 
     /// <summary>変換ボックスを開くキーか。変換キーは選んだ文字の再変換、親指シフトのかな配列の 無変換・変換 は親指キー。</summary>
@@ -28,6 +72,8 @@ internal static class CompositionKeys
     {
         var direct = CompositionLifecycle.IsDirect(state);
         if (key.Vk == VirtualKeys.Convert && env.Selection is { Length: > 0 }) return true;
+        if (UsesBoinJkl(state, env) && !key.Shift &&
+            (BoinJklLayout.Romaji(key.Position) is not null || BoinJklLayout.DirectReading(key.Position) is not null)) return true;
         if (key.Vk is VirtualKeys.Convert or VirtualKeys.NonConvert && !direct && CompositionLifecycle.KanaInput(env) &&
             env.Settings.KanaLayout is KanaLayout.Nicola or KanaLayout.NakayubiNicola or KanaLayout.Tron) return true;
         // かな入力: かなのキーならすべて入力を始める (StartWith)
@@ -489,6 +535,23 @@ internal static class CompositionKeys
             var text = input.Text.Mode == DisplayMode.Auto ? input.Text with { Mode = DisplayMode.Hiragana } : input.Text;
             CompositionLifecycle.UpdateInput(state, input, input with { Text = romaji.Aggregate(text, CompositionText.Append) });
             return true;
+        }
+        if (UsesBoinJkl(state, env) && !state.Shift && !IsBoinJklSuspended(state))
+        {
+            if (BoinJklLayout.Romaji(position) is { } romaji)
+            {
+                var input = state.Scene is CompositionScene.WithInput scene ? CommitBeforeTyping(state, scene, env) : CompositionLifecycle.Begin(state, env);
+                var text = input.Text.Mode == DisplayMode.Auto ? input.Text with { Mode = DisplayMode.Hiragana } : input.Text;
+                CompositionLifecycle.UpdateInput(state, input, input with { Text = romaji.Aggregate(text, CompositionText.Append) });
+                return true;
+            }
+            if (BoinJklLayout.DirectReading(position) is { } reading)
+            {
+                var input = state.Scene is CompositionScene.WithInput scene ? CommitBeforeTyping(state, scene, env) : CompositionLifecycle.Begin(state, env);
+                var text = input.Text.Mode == DisplayMode.Auto ? input.Text with { Mode = DisplayMode.Hiragana } : input.Text;
+                CompositionLifecycle.UpdateInput(state, input, input with { Text = CompositionText.AppendReading(text, reading) });
+                return true;
+            }
         }
         var layout = CompositionLifecycle.KanaInput(env) && !direct ? env.Settings.KanaLayout : KanaLayout.Jis;
         if (state.KanaLayout.Layout != layout) state.KanaLayout = new KanaLayoutEngine(layout);

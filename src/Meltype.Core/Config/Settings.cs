@@ -275,8 +275,12 @@ public sealed class Settings
     public InputStyle InputStyle { get; set; } = InputStyle.Romaji;
 
     [Category("入力方式"), DisplayName("ローマ字の配列"), Platforms(Platform.Windows),
-     Description("入力方式が「ローマ字入力」のときのキーの配列。QWERTY (ふつう) か SKY 配列 (左手が子音 , W R M H / N T S K Y / P D Z G B、右手が母音 UU AI OU 。 EI / U A O I E / UN AN ON IN EN)。SKY 配列では、英字のキーを SKY 配列のローマ字にしてから読みます (拗音は子音 + Y + 母音、促音は子音を 2 回)。英語の自動判定は使わず、日本語として読みます。Meltype キーボードで使えます。")]
+     Description("入力方式が「ローマ字入力」のときのキーの配列。QWERTY (ふつう)・SKY 配列 (左手が子音 , W R M H / N T S K Y / P D Z G B、右手が母音 UU AI OU 。 EI / U A O I E / UN AN ON IN EN)・母音JKL (J=a・K=ん・L=e・E=k・Q=l・X=j・C=v・V=p、\\=…・^=―)。SKY 配列では、英字のキーを SKY 配列のローマ字にしてから読みます (拗音は子音 + Y + 母音、促音は子音を 2 回)。英語の自動判定は使わず、日本語として読みます。Meltype キーボードで使えます。")]
     public RomajiLayout RomajiLayout { get; set; } = RomajiLayout.Qwerty;
+
+    [Category("入力方式"), DisplayName("母音JKL の機能キー差し替え"), Platforms(Platform.Windows),
+     Description("ローマ字の配列が「母音JKL」の日本語入力中に、P を BackSpace、; (+) を Enter (入力中は確定・未入力時は改行)、右下の \\ を変換キーとして使います。")]
+    public bool BoinJklFunctionKeyRemap { get; set; }
 
     [Category("入力方式"), DisplayName("ローマ字の表"),
      Description("ローマ字の綴りの表。標準 (Microsoft IME と同じ綴り) か AZIK (拡張ローマ字: kz = かん、q = ん、kt = こと など)。AZIK では n + 子音・sh・ch・th が AZIK の読みになります (kanji は かぬんい、shi は すうい。ん は q か nn、し は si)。っ は標準と同じく子音を 2 回打ちます。どちらでも、ユーザー辞書のフォルダーの romaji.txt に書いた綴りが優先します。変えたら Meltype を起動し直すと効きます。")]
@@ -492,6 +496,10 @@ public sealed class Settings
     [Category("キー操作"), DisplayName("Control キーの個別の割り当て"),
      Description("入力中の Control + 英字に、別のキーの働きを割り当てます。「T=F6;Y=F7;U=F8;I=F9;O=F10」のように、英字=キー名を ; で区切って書きます (F キーが無い HHKB やノートパソコン向け)。キー名: F6〜F10・HalfWidth (かなは半角カタカナ、それ以外は半角英数)・Left・Right・Up・Down・Home・End・Delete・Back・Enter・Esc・Tab。ここに書いた英字は、「Control キーの割り当て」より優先します。")]
     public string ControlKeyBindings { get; set; } = "";
+
+    [Category("キー操作"), DisplayName("マウスの水平スクロールを PageUp / PageDown にする"), Platforms(Platform.Windows),
+     Description("マウスの水平スクロール (チルトホイール等) で、右スクロールを PageUp、左スクロールを PageDown キーとして送ります (Shift を押している間は通常の水平スクロール)。")]
+    public bool HorizontalWheelPageScroll { get; set; }
 
     [Category("表示"), DisplayName("入力モードをカーソルの近くに表示"),
      Description("入力モードを切り替えたとき (と入力欄に入ったとき) に、カーソルの近くに「あ」(日本語) か「A」(英数) を一瞬表示します。Meltype キーボードの使用中は Windows の IME を OFF にしているので、タスクバーの IME の表示は常に「A」になります。今のモードはこの表示かトレイの Meltype のアイコンで確認してください。")]

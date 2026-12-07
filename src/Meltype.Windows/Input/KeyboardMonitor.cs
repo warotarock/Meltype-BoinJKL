@@ -24,10 +24,13 @@ internal sealed class KeyboardMonitor : IDisposable
     /// <summary>Meltype 自身が SendInput した打鍵に付ける印 ("MELT")。InjectedInput と PhysicalInput の区別に使う (設計書 §7)。</summary>
     public static readonly UIntPtr InjectedMarker = unchecked((UIntPtr)0x4D454C54u);
 
+    private const int WM_MOUSEHWHEEL = 0x020E;
+
     private readonly Func<KeyEvent, bool> _onKey;
     private readonly Func<MouseButtonEvent, bool> _onMouseButton;
     private readonly Action<IntPtr> _onForegroundChanged;
     private readonly Action _onFocusChanged;
+    private readonly Func<bool> _horizontalWheelPageScroll;
     private readonly Native.HookProc _keyboardProc;
     private readonly Native.HookProc _mouseProc;
     private readonly Native.WinEventProc _winEventProc;
@@ -37,12 +40,14 @@ internal sealed class KeyboardMonitor : IDisposable
     private uint _threadId;
     private IntPtr _keyboardHook, _mouseHook, _foregroundHook, _focusHook;
 
-    public KeyboardMonitor(Func<KeyEvent, bool> onKey, Func<MouseButtonEvent, bool> onMouseButton, Action<IntPtr> onForegroundChanged, Action onFocusChanged)
+    public KeyboardMonitor(Func<KeyEvent, bool> onKey, Func<MouseButtonEvent, bool> onMouseButton, Action<IntPtr> onForegroundChanged, Action onFocusChanged,
+        Func<bool>? horizontalWheelPageScroll = null)
     {
         _onKey = onKey;
         _onMouseButton = onMouseButton;
         _onForegroundChanged = onForegroundChanged;
         _onFocusChanged = onFocusChanged;
+        _horizontalWheelPageScroll = horizontalWheelPageScroll ?? (() => false);
         // デリゲートを GC されないようフィールドで保持する。
         _keyboardProc = KeyboardCallback;
         _mouseProc = MouseCallback;
@@ -130,6 +135,28 @@ internal sealed class KeyboardMonitor : IDisposable
         if (code >= 0)
         {
             var message = unchecked((int)wParam.ToInt64());
+            if (message == WM_MOUSEHWHEEL && _horizontalWheelPageScroll())
+            {
+                try
+                {
+                    if ((Native.GetAsyncKeyState(Meltype.Input.VirtualKeys.Shift) & 0x8000) == 0)
+                    {
+                        var data = Marshal.PtrToStructure<Native.MSLLHOOKSTRUCT>(lParam);
+                        var delta = unchecked((short)(data.mouseData >> 16));
+                        if (delta > 0)
+                        {
+                            KeyInjector.SendKey(Meltype.Input.VirtualKeys.PageUp);
+                            return new IntPtr(1);
+                        }
+                        if (delta < 0)
+                        {
+                            KeyInjector.SendKey(Meltype.Input.VirtualKeys.PageDown);
+                            return new IntPtr(1);
+                        }
+                    }
+                }
+                catch (Exception ex) { Diagnostics.Log.Error($"マウスフックで例外: {ex.Message}"); }
+            }
             if (message is Native.WM_LBUTTONDOWN or Native.WM_RBUTTONDOWN or Native.WM_MBUTTONDOWN or Native.WM_XBUTTONDOWN
                 or Native.WM_LBUTTONUP or Native.WM_RBUTTONUP or Native.WM_MBUTTONUP or Native.WM_XBUTTONUP)
             {

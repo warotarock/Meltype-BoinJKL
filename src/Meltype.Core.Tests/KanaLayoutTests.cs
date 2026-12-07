@@ -442,4 +442,91 @@ internal static class KanaLayoutTests
         k.TypeKanaKeys("w");
         Assert.True(k.Showing?.EndsWith('か') == true, k.Showing ?? "");
     }
+
+    [Test]
+    public static void BoinJklLayout_RemapsLettersAndReadings()
+    {
+        var k = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl };
+        k.Type("jlejqjxjcjvj");
+        Assert.Equal("あえかぁじゃゔぁぱ", k.Showing);
+
+        var n = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl };
+        n.Type("njkj");
+        Assert.Equal("なんあ", n.Showing);
+
+        var mixed = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl };
+        mixed.Type("sjtl");
+        Assert.Equal("さて", mixed.Showing);
+    }
+
+    [Test]
+    public static void BoinJklLayout_RemapsSymbols()
+    {
+        var k = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl };
+        k.Press(VirtualKeys.Oem5);
+        k.Press(VirtualKeys.Oem7);
+        Assert.Equal("…―", k.Showing);
+    }
+
+    [Test]
+    public static void BoinJklLayout_FunctionKeyRemap_BackSpaceAndConvert()
+    {
+        // OFF のときは P は通常の p (P + J = ぱ)
+        var off = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl, BoinJklFunctionKeyRemap = false };
+        off.Type("pj");
+        Assert.Equal("ぱ", off.Showing);
+
+        // ON のときは入力中の P が BackSpace、右下の \ (Oem102) が変換キー
+        var on = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl, BoinJklFunctionKeyRemap = true };
+        on.Type("ejlp");
+        Assert.Equal("か", on.Showing);
+        on.Press(VirtualKeys.Oem102);
+        Assert.True(on.Host.View is { Converting: true }, "右下の \\ で変換中になる");
+
+        // 未入力時の P はキャレット前の 1 文字を消す (確定履歴やキャレット前テキストの照合が無くても BackSpace を送る)
+        var empty = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl, BoinJklFunctionKeyRemap = true };
+        empty.Host.PrecedingText = "あいう";
+        empty.Press('P');
+        Assert.Equal(1, empty.Host.Events.Count(e => e == "bs:1"));
+        empty.Host.PrecedingText = null;
+        empty.Press('P');
+        Assert.Equal(2, empty.Host.Events.Count(e => e == "bs:1"));
+    }
+
+    [Test]
+    public static void BoinJklLayout_FunctionKeyRemap_PlusKeyIsEnter()
+    {
+        var k = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl, BoinJklFunctionKeyRemap = true };
+        // 入力中に + (;) を押すと確定する
+        k.Type("ej");
+        Assert.Equal("か", k.Showing);
+        k.Press(VirtualKeys.OemPlus);
+        Assert.True(k.Showing is null, "確定後は変換ボックスが閉じる");
+        Assert.Equal("か", k.Host.Before);
+
+        // 未入力時に + (;) を押すと改行を入れる
+        k.Press(VirtualKeys.OemPlus);
+        Assert.Equal("か\n", k.Host.Before);
+    }
+
+    [Test]
+    public static void BoinJklLayout_SuspendsForUppercaseWord()
+    {
+        var k = new Keyboard { RomajiLayout = RomajiLayout.BoinJkl, BoinJklFunctionKeyRemap = true };
+        // 大文字で始めた語は母音JKLに置換しない (Section → Skvちおん にしない)
+        k.Type("Section");
+        Assert.Equal("Section", k.Showing);
+        k.Press(VirtualKeys.OemPlus);
+        Assert.Equal("Section", k.Host.Before);
+
+        // 大文字で始めた語の中では P も BackSpace にせずそのまま入力する (Apple)
+        k.Type("Apple");
+        Assert.Equal("Apple", k.Showing);
+        k.Press(VirtualKeys.OemPlus);
+        Assert.Equal("SectionApple", k.Host.Before);
+
+        // 確定後の次の語からは母音JKLが再開する
+        k.Type("ej");
+        Assert.Equal("か", k.Showing);
+    }
 }

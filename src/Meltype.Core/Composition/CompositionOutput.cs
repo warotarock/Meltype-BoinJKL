@@ -55,6 +55,16 @@ internal static class CompositionOutput
 
     public static void PassCurrent(CompositionOutputState state) => state.PassedCurrent = true;
 
+    /// <summary>未入力時にキャレットの前の 1 文字を消す (母音JKL の機能キー差し替えなど。確定し直しの照合を通さず BackSpace を送る)。</summary>
+    public static void DeleteBackward(CompositionOutputState state)
+    {
+        state.Committed.Clear();
+        state.Commits.Add(new TextEdit(1, "", Unverified: true));
+    }
+
+    /// <summary>未入力時に文字列をそのまま確定出力する (母音JKL の機能キー差し替えなど)。</summary>
+    public static void CommitRaw(CompositionOutputState state, string text) => CompositionOutput.Add(state, text);
+
     public static void Commit(CompositionOutputState state, CompositionEnv env, ComposedText text) => CompositionOutput.Add(state, NotationRules.Write(text, env.Settings.Punctuation));
 
     /// <summary>直前に確定した文字の末尾から、キャレットを count 文字だけ左へ戻す。</summary>

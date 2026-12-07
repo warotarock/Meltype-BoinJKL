@@ -514,12 +514,12 @@ internal static class ImeSession
         var edits = new List<TextEdit>(result.Commits.Count);
         foreach (var edit in result.Commits)
         {
-            var verified = edit.DeleteBefore == 0 ||
+            var verified = edit.DeleteBefore == 0 || edit.Unverified ||
                 before is not null && edit.Expect is { } expect && expect.Length == edit.DeleteBefore && before.EndsWith(expect, StringComparison.Ordinal) &&
                 CanDeleteSurrounding(state) && !(field?.Composing == true && edit.Current is null);
             var applied = verified ? edit : edit with { DeleteBefore = 0, Text = edit.Current ?? edit.Text, Expect = null, Current = null };
             if (!verified) Diagnostics.Log.Decision("確定し直す文字がキャレットの前に無いので、前の文字を消しません");
-            before = before is null ? null : before[..^applied.DeleteBefore] + applied.Text;
+            before = before is null ? null : before[..^Math.Min(applied.DeleteBefore, before.Length)] + applied.Text;
             edits.Add(applied);
         }
         return result with { Commits = edits };
