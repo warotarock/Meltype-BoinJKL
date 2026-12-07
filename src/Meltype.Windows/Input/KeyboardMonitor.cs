@@ -117,6 +117,9 @@ internal sealed class KeyboardMonitor : IDisposable
                             var thread = Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out _);
                             e = e with { UnmodifiedKey = (int)Native.MapVirtualKeyEx(0x29, 3, Native.GetKeyboardLayout(thread)) };
                         }
+                        // 一時調査用キーログ (Meltype.Diagnostics.Log.EnableKeyTrace を true にすると出力)
+                        if (Diagnostics.Log.EnableKeyTrace)
+                            Diagnostics.Log.Info($"[Hook] {(e.IsUp ? "UP" : "DOWN")} vk=0x{e.Vk:X2} scan=0x{e.Scan:X2} ext={e.Extended} inj={e.Injected} phys=0x{e.PhysicalId:X} unmod=0x{e.UnmodifiedKey:X2}");
                         if (_onKey(e)) return new IntPtr(1);
                     }
                 }

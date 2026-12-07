@@ -31,6 +31,9 @@ public static class Log
 
     public static long Version => Interlocked.Read(ref _version);
 
+    /// <summary>一時調査用のキー入力詳細ログ ([Hook] / [Front] / [Session]) を出すか。調査時に = true; を付けて有効化する。</summary>
+    public static bool EnableKeyTrace { get; set; }
+
     /// <summary>
     /// 入力した文字 (確定した文字列・打った英字・読み・直した語) をログに残すか (設定「ログに入力した文字を残す」、既定は残さない)。
     /// 残さないときは文字数だけを残す。

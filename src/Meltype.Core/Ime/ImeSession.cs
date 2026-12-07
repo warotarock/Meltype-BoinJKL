@@ -406,6 +406,9 @@ internal static class ImeSession
             return key.Repeat || japanese && ShowsJapanese(state, before, settings) ? Consumed : Switch(state, env, japanese, before, toggle: false);
         }
         var toggle = settings.EffectiveToggleShortcuts.Any(shortcut => shortcut.Matches(vk, modifiers));
+        // 一時調査用キーログ (Meltype.Diagnostics.Log.EnableKeyTrace を true にすると出力)
+        if (Diagnostics.Log.EnableKeyTrace && vk is ToggleShortcut.CapsLock or VirtualKeys.OemAttn or ToggleShortcut.Hankaku or VirtualKeys.Kana)
+            Diagnostics.Log.Info($"[Session] vk=0x{vk:X2} mods={modifiers} repeat={key.Repeat} toggle={toggle} composing={IsComposing(state)} direct={Direct(state)} showsJp={ShowsJapanese(state, before, settings)}");
         // 押しっぱなしで、入力モードを何度も切り替えない
         if (key.Repeat && (toggle || plain && vk is ToggleShortcut.Hankaku or VirtualKeys.OemAttn or VirtualKeys.Kana)) return Consumed;
         // 明示的なモード切り替えでは、英数開始の読みを延長するためだけに残した打鍵を未確定扱いしない。

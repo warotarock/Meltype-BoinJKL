@@ -132,7 +132,9 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
         var repeat = false;
         if (e.IsDown)
         {
-            repeat = !_held.Add(e.PhysicalId);
+            // 日本語キーボードの英数 (0xF0)・CapsLock (0x14) は WM_KEYUP が届かないため、_held に残して 2 回目以降をリピート扱いしない
+            if (e.Vk is not (VirtualKeys.OemAttn or ToggleShortcut.CapsLock))
+                repeat = !_held.Add(e.PhysicalId);
             if (_alt != 0 && e.Vk != _alt) _altInterrupted = true;
         }
         else _held.Remove(e.PhysicalId);
@@ -141,6 +143,9 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
         // 管理者として動くアプリには送り直した解放が届かない (UIPI) ので、知らせずにそのまま通す
         var alt = e.Vk is VirtualKeys.LMenu or VirtualKeys.RMenu;
         var state = _state;
+        // 一時調査用キーログ (Meltype.Diagnostics.Log.EnableKeyTrace を true にすると出力)
+        if (Log.EnableKeyTrace)
+            Log.Info($"[Front] {(e.IsUp ? "UP" : "DOWN")} vk=0x{e.Vk:X2} scKey=0x{e.ShortcutKey:X2} repeat={repeat} handles={state.HandlesInput} stale={_stale} held={_held.Count}");
         var announce = alt && e.IsDown && !repeat && state.HandlesInput && !_stale && state.Capture.AltKeys && ForegroundTracker.CanSendInputTo(_foreground.Current);
         if (announce)
         {
